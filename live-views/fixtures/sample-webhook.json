@@ -1,0 +1,81 @@
+[
+  {
+    "id": "evt_3Q9xLm2eZvKYlo2C01a",
+    "type": "invoice.payment_failed",
+    "created": "2026-12-05T14:15:00Z",
+    "livemode": true,
+    "data": {
+      "object": {
+        "id": "in_1Q9xLl2eZvKYlo2C",
+        "status": "open",
+        "currency": "usd",
+        "amount_due": 4900,
+        "attempt_count": 2,
+        "customer": {
+          "id": "cus_R91kP01",
+          "email": "billing@northstar.dev",
+          "name": "Northstar Labs",
+          "tier": "teams_pro"
+        },
+        "lines": [
+          {
+            "price_id": "price_pro_monthly",
+            "description": "Raycast Teams Pro (5 seats)",
+            "amount": 4900
+          }
+        ],
+        "failure": {
+          "code": "insufficient_funds",
+          "decline_code": "insufficient_funds",
+          "retryable": true
+        }
+      }
+    },
+    "metadata": {
+      "region": "eu-central-1",
+      "source": "stripe-webhook-relay"
+    }
+  },
+  {
+    "id": "evt_3Q9xPn2eZvKYlo2C02b",
+    "type": "invoice.paid",
+    "created": "2026-12-05T14:18:22Z",
+    "livemode": true,
+    "data": {
+      "object": {
+        "id": "in_1Q9xPm2eZvKYlo2C",
+        "status": "paid",
+        "currency": "usd",
+        "amount_due": 15000,
+        "attempt_count": 1,
+        "customer": {
+          "id": "cus_R91kQ88",
+          "email": "ops@vanguard.io",
+          "name": "Vanguard Systems",
+          "tier": "enterprise"
+        },
+        "lines": [
+          {
+            "price_id": "price_enterprise_seat",
+            "description": "Raycast Enterprise (10 seats)",
+            "amount": 12000
+          },
+          {
+            "price_id": "price_ai_pack",
+            "description": "AI Credits Top-Up",
+            "amount": 3000
+          }
+        ],
+        "failure": {
+          "code": null,
+          "decline_code": null,
+          "retryable": false
+        }
+      }
+    },
+    "metadata": {
+      "region": "us-east-1",
+      "source": "stripe-webhook-relay"
+    }
+  }
+]

@@ -1,0 +1,29 @@
+{
+  "release": "payments-v2.1",
+  "items": [
+    {
+      "id": "PAY-401",
+      "title": "SEPA webhook signature mismatch on EU relay",
+      "priority": "high",
+      "owner": "priya"
+    },
+    {
+      "id": "PAY-402",
+      "title": "Invoice PDF font fallback warning",
+      "priority": "low",
+      "owner": "sam"
+    },
+    {
+      "id": "PAY-403",
+      "title": "Currency rounding drift on JPY refunds",
+      "priority": "high",
+      "owner": "kenji"
+    },
+    {
+      "id": "PAY-404",
+      "title": "Dashboard tooltip clipping on narrow screens",
+      "priority": "medium",
+      "owner": "sara"
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "live-views",
+  "title": "Live Views",
+  "description": "Compile pasted error logs or nested webhook JSON into validated, keyboard-first Raycast views with safe actions and raw-data fallback.",
+  "icon": "extension-icon.png",
+  "author": "gautammanch",
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "open-live-view",
+      "title": "Open Live View",
+      "description": "Turn clipboard logs or nested webhook JSON into a validated interactive Raycast view",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "goal",
+          "placeholder": "Optional goal (e.g. triage 5xx errors or export customer fields)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "plannerMode",
+      "type": "dropdown",
+      "required": false,
+      "default": "auto",
+      "title": "Planner Mode",
+      "description": "Auto uses your configured LLM endpoint when set, otherwise runs the deterministic local compiler.",
+      "data": [
+        {
+          "title": "Auto (LLM if configured, else Deterministic)",
+          "value": "auto"
+        },
+        {
+          "title": "Deterministic Local Only (Zero Network)",
+          "value": "deterministic"
+        },
+        {
+          "title": "LLM Endpoint (OpenAI-Compatible / Ollama)",
+          "value": "llm"
+        }
+      ]
+    },
+    {
+      "name": "llmEndpoint",
+      "type": "textfield",
+      "required": false,
+      "title": "LLM Chat Completions URL",
+      "placeholder": "http://127.0.0.1:11434/v1/chat/completions",
+      "description": "Optional OpenAI-compatible chat completions endpoint (supports local Ollama or BYOK)."
+    },
+    {
+      "name": "llmModel",
+      "type": "textfield",
+      "required": false,
+      "title": "LLM Model",
+      "placeholder": "llama3.2 or gpt-4o-mini",
+      "description": "Model identifier sent to the configured LLM endpoint."
+    },
+    {
+      "name": "llmApiKey",
+      "type": "password",
+      "required": false,
+      "title": "LLM API Key",
+      "description": "Optional bearer token for remote OpenAI-compatible providers. Leave blank for local Ollama."
+    },
+    {
+      "name": "exportDirectory",
+      "type": "directory",
+      "required": false,
+      "title": "Allowed Export Directory",
+      "description": "Directory where CSV and JSON exports are allowed to write. Defaults to ~/Downloads/Raycast-Live-Views."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.19",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.5"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}

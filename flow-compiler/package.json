@@ -1,0 +1,52 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "flow-compiler",
+  "title": "Flow Compiler",
+  "description": "Record a small developer pipeline, choose which inputs vary, compile into a deterministic zero-model-call Raycast Script Command, and verify replay latency and malformed-input handling.",
+  "icon": "extension-icon.png",
+  "author": "gautammanch",
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "open-flow-compiler",
+      "title": "Open Flow Compiler",
+      "description": "Parameterize a recorded pipeline, compile to a zero-model-call Raycast Script Command, and replay on fresh inputs",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "outputDirectory",
+      "type": "directory",
+      "required": false,
+      "title": "Compiled Scripts & Output Directory",
+      "description": "Directory where compiled Raycast Script Commands and replay outputs are written. Defaults to ~/Downloads/Raycast-Flow-Compiler."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.19",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.5"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}

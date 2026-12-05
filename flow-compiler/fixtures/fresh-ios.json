@@ -1,0 +1,23 @@
+{
+  "release": "ios-v1.6",
+  "items": [
+    {
+      "id": "IOS-88",
+      "title": "Keyboard dictation freezes after background resume",
+      "priority": "blocker",
+      "owner": "lena"
+    },
+    {
+      "id": "IOS-89",
+      "title": "Widget corner radius off by 2pt on iPad",
+      "priority": "low",
+      "owner": "marco"
+    },
+    {
+      "id": "IOS-90",
+      "title": "Cloud Sync v2 fails to merge archived AI project tags",
+      "priority": "blocker",
+      "owner": "tomas"
+    }
+  ]
+}

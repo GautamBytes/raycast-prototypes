@@ -1,0 +1,54 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "scoped-flight-recorder",
+  "title": "Scoped Flight Recorder",
+  "description": "Transactional MCP file-edit journal, SHA-256 conflict-aware rollback, and crash recovery for a single local project.",
+  "icon": "extension-icon.png",
+  "author": "gautammanch",
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "open-flight-recorder",
+      "title": "Open Flight Recorder",
+      "description": "Inspect tracked MCP file edits, revert cleanly without overwriting manual edits, and recover interrupted writes",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "projectRoot",
+      "type": "directory",
+      "required": false,
+      "title": "Scoped Project Root",
+      "description": "Single local project directory managed by the Flight Recorder MCP server. Defaults to ~/Downloads/Raycast-Flight-Recorder-Sandbox."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.19",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.5"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "mcp-server": "tsx src/mcp/stdioServer.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}
