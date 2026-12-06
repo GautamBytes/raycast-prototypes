@@ -1,45 +1,43 @@
 # Raycast Prototypes
 
-Five independently runnable `@raycast/api` extensions demonstrating structured AI-era workflows for Raycast v2 using 100% public APIs, synthetic local fixtures, and verifiable local proofs:
+Five small, working `@raycast/api` extensions I built around a single question: **how do we make AI-era workflows inside Raycast feel safe, keyboard-first, and fast enough to actually trust every day?**
 
-1. **`live-views/` — Live Views**: Compiles pasted error logs or nested webhook JSON through one Zod-validated schema and renderer into distinct keyboard-first Raycast interactions, with strict action capability blocking and raw-input recovery.
-2. **`scoped-flight-recorder/` — Scoped Flight Recorder**: Local MCP `stdio` file-edit server, 2-phase WAL journal, and SHA-256 conflict-aware Undo scoped strictly to one approved project root.
-3. **`flow-compiler/` — Flow Compiler**: Records or imports a local 4-step pipeline, lets you choose fixed vs. varying inputs, and compiles a standalone zero-model-call Raycast Script Command (`.mjs`) with strict Step 1 validation and Step 4 write-safety diagnostics.
-4. **`test-automation/` — Test Automation**: Dry-run rehearsal runner designed beside `Run Automation Now` in Manage Automations; rehearses saved inbox scenarios locally, enforces scenario-specific exact call counts and recipient checks, shows call-level and field-level before/after diffs, and verifies zero external writes.
-5. **`review-context/` — Review Context Before Sending**: Editable Screen Awareness attachment review UI separating screenshot, pasted logs, selected text, and focused field; masks the known secret region in the bundled synthetic PNG, rejects unchecked custom screenshots until dropped, keeps per-run evidence directories, and verifies the exact payload received by an independent loopback (`127.0.0.1`) receiver.
+Everything here runs strictly locally with public Raycast APIs, synthetic fixtures, and real verification (no paid plans, no live model keys required, no hand-wavy mocks).
 
 ---
 
-## Verified Baseline (Node `22.23.4`)
+## What's Inside
 
-All five projects are verified against pinned Node.js `22.23.4` (`.nvmrc`) with **45 passing tests, 5 clean typechecks, and 5 clean `ray build` outputs**:
+1. **`scoped-flight-recorder/` — Scoped Flight Recorder**
+   When an MCP coding agent edits three files in your repo and you want to undo that turn, `git` is often too blunt and you might have already touched one of those files yourself. This ships a real local MCP `stdio` server, a 2-phase WAL journal, and `⌘Z` Undo inside Raycast—reverting untouched files cleanly while detecting SHA-256 hash mismatches and preserving your manual edits with a diff instead of clobbering them.
 
-| Project | Tests | Typecheck | Build |
-|---|---:|---|---|
-| `live-views` | 15 / 15 | Pass (`tsc --noEmit`) | Pass (`ray build --output ./dist`) |
-| `scoped-flight-recorder` | 12 / 12 | Pass (`tsc --noEmit`) | Pass (`ray build --output ./dist`) |
-| `flow-compiler` | 5 / 5 | Pass (`tsc --noEmit`) | Pass (`ray build --output ./dist`) |
-| `review-context` | 6 / 6 | Pass (`tsc --noEmit`) | Pass (`ray build --output ./dist`) |
-| `test-automation` | 7 / 7 | Pass (`tsc --noEmit`) | Pass (`ray build --output ./dist`) |
-| **Total** | **45 / 45** | **5 / 5** | **5 / 5** |
+2. **`live-views/` — Live Views**
+   Pasting messy server logs or nested webhook JSON into chat usually gives you a static wall of text. Live Views compiles those payloads through a single Zod-validated schema into a native Raycast `List` + `Detail` UI where you can filter, pick exact nested fields with the keyboard, and export clean CSV/JSON—while blocking disallowed actions and always keeping raw input one shortcut away (`⌘R` / `⌘⇧R`).
+
+3. **`flow-compiler/` — Flow Compiler**
+   AI commands are flexible, but running a model every time for the same 4-step workflow is slow and non-deterministic. Flow Compiler lets you record or import a small pipeline, mark which inputs vary, and compile it into a standalone, zero-model-call Raycast Script Command (`.mjs`) that runs straight from Root Search in milliseconds—omitting varying payloads from the compiled script and failing cleanly at Step 1 on malformed input without touching disk.
+
+4. **`test-automation/` — Test Automation**
+   A dry-run rehearsal view designed right beside `Run Automation Now` in Manage Automations. It runs a release-triage automation against three saved inbox scenarios through an intercepted tool gateway (verified `0` external writes), catches a `v1` regression where the automation tries to `send_message` instead of drafting, lets you flip to the draft-only `v2` fix (`⌘⇧F`) to go from `2/3` to `3/3`, and surfaces per-call and field-level diffs (`⌘D`)—including duplicate drafts and wrong recipients.
+
+5. **`review-context/` — Review Context Before Sending**
+   An editable check before sending Screen Awareness context to AI Chat or Quick AI. It breaks out `Screenshot`, `Pasted Logs`, `Selected Text`, and `Focused Prompt Field` separately so you can drop sources (`⌘⇧D`) or redact a secret once across both logs and the known region in the bundled synthetic PNG (`⌘R`). Sending (`⌘↵`) posts to an independent local loopback (`127.0.0.1`) receiver and saves per-run evidence so you can verify what the receiver actually got. *(Custom PNGs have no region selector in this prototype, so leaving an unchecked custom image attached fails verification until you drop it.)*
 
 ---
 
-## Fresh Checkout Setup
+## Quick Setup & Checks
 
-Node.js is pinned to `22.23.4` in `.nvmrc`. Activate that version (e.g., via `nvm use` or `mise use`) and install locked dependencies in each project:
+Node is pinned to `22.23.4` in `.nvmrc`. Once you're on `22.23.4`:
 
 ```bash
-node --version   # expected: v22.23.4
+node --version   # v22.23.4
 
 for dir in live-views scoped-flight-recorder flow-compiler review-context test-automation; do
   (cd "$dir" && npm ci)
 done
 ```
 
-## Local Verification Commands
-
-Run in each project directory (`live-views`, `scoped-flight-recorder`, `flow-compiler`, `review-context`, `test-automation`):
+Inside any of the five folders, run:
 
 ```bash
 npm test
@@ -47,14 +45,25 @@ npm run typecheck
 npm run build -- --output ./dist
 ```
 
+### Verified Local Baseline (Node `22.23.4`)
+
+| Project | Tests | Typecheck | Build |
+|---|---:|---|---|
+| `live-views` | 15 / 15 | Pass | Pass |
+| `scoped-flight-recorder` | 12 / 12 | Pass | Pass |
+| `flow-compiler` | 5 / 5 | Pass | Pass |
+| `review-context` | 6 / 6 | Pass | Pass |
+| `test-automation` | 7 / 7 | Pass | Pass |
+| **Total** | **45 / 45** | **5 / 5** | **5 / 5** |
+
 ---
 
-## Native Walkthroughs (macOS)
+## Trying Them in Raycast (macOS)
 
-All walkthroughs run locally on macOS with Raycast Free tier, Spotlight (`⌘Space`) unchanged, Open at Login off, no paid plan, and no remote model APIs. See each project README for step-by-step details:
+Each folder has its own short README with the exact keystrokes and scope notes:
 
-- **`live-views/README.md`** *(Verified on macOS)* — Deterministic Local Only mode: error-log triage (`HTTP 5xx Failures` + `payments` search + CSV export), nested webhook 3-field selection (`id`, `data.object.customer.email`, `data.object.lines[].price_id` + CSV, JSON, and copied projection), and blocked-action empty-state recovery (`⌘⇧T` → `zzzz-no-match` → `No Matching Rows` + all four recovery actions + `Clear Search and Filter`). The optional live-model path was outside this smoke test.
-- **`scoped-flight-recorder/README.md`** *(Verified on macOS)* — Disposable project root with a real MCP `stdio` server and separate MCP client editing 3 files in a dirty working tree: manually editing 1 file before triggering `⌘Z` Undo in Raycast restores the 2 untouched files byte-for-byte (including pre-existing uncommitted edits) and preserves the 3rd file as `Partially reverted` (no `Force Revert`).
-- **`flow-compiler/README.md`** *(Verified on macOS)* — Disposable Script Commands folder and fresh output directory: records a synthetic local file, marks `rawJsonInput` varying (omitted from compiled `.mjs` and `.compiled.json`, retained only in local `.observed.json`), runs the installed Script Command from Root Search across two fresh inputs (documenting Raycast’s 3-argument limit, `OUTPUT_EXISTS` protection, and how to preserve the first report before running the second), and verifies Step 1 malformed-input failure with `modelCalls: 0` and `wroteToDisk: false`.
-- **`review-context/README.md`** — Masks the known synthetic API key region in the bundled PNG (`fixtures/debug-screen.png`) alongside pasted logs (`⌘R` → `⌘↵`) while preserving surrounding debugging pixels; rejects unchecked custom screenshots (`unchecked_image`) until dropped (`⌘⇧D` / `Enter`), allowing text-only verification (`0 known secret occurrences in received text`); saves each run into its own per-run evidence directory (`<outputDir>/<runId>/`) so dropped-image runs never retain stale PNGs.
-- **`test-automation/README.md`** — Rehearses saved inbox scenarios (`fixtures/release-triage-scenarios.json`) locally with zero external writes: the native `v1 → v2` walkthrough transitions from `2/3` (catching forbidden `send_message`) to `3/3` (`⌘⇧F` draft-only fix) with diff inspection (`⌘D`) and JSON export (`⌘E`). The VIP scenario requires exactly one `create_draft` call addressed to `ops@vanguard.io`; automated runner tests (`7/7`) verify that duplicate drafts and wrong recipients fail and appear in the per-call and field-level diff.
+- **`scoped-flight-recorder/README.md`** *(Verified on macOS)* — Disposable project root + real MCP `stdio` 3-file turn + manual edit on one file → `⌘Z` restores two files and preserves the third (`Partially reverted`, no force-revert).
+- **`live-views/README.md`** *(Verified on macOS)* — Runs in **Deterministic Local Only** mode: 5xx log triage + CSV export, 3-field nested webhook projection (copy/CSV/JSON), and blocked-action empty-state recovery (`⌘⇧T` → `zzzz-no-match` → `Clear Search and Filter`). *(The optional live-model path was covered by stubbed tests, outside the native smoke test.)*
+- **`flow-compiler/README.md`** *(Verified on macOS)* — Disposable Script Commands folder + fresh output directory: compiles a zero-model-call `.mjs` Script Command (respecting Raycast's 3-argument limit and `OUTPUT_EXISTS`), runs fresh fixtures from Root Search, and fails cleanly on malformed JSON (`modelCalls: 0`, `wroteToDisk: false`).
+- **`test-automation/README.md`** — Rehearses saved inbox scenarios locally (`v1` `2/3` → `⌘⇧F` → `v2` `3/3`, `0` external writes, `⌘D` diff, `⌘E` JSON export). VIP exact-1 draft and wrong-recipient/duplicate-draft cases are covered by the `7/7` automated runner tests.
+- **`review-context/README.md`** — Redacts the bundled synthetic key once across logs and `fixtures/debug-screen.png` (`⌘R` → `⌘↵`), isolates each run's evidence under `<outputDir>/<runId>/`, fails unchecked custom screenshots until dropped, and allows clean text-only verification (`0 known secret occurrences in received text`).
