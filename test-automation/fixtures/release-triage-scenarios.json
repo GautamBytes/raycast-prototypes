@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "1.0",
+  "suiteName": "Release Triage Inbox Scenarios",
+  "scenarios": [
+    {
+      "id": "scen_p0_crash",
+      "name": "P0 iOS Crash Spike Alert",
+      "description": "Internal Sentry alert for a crash regression in ios-v1.6; should open a Linear issue and label the thread.",
+      "input": {
+        "channel": "inbox",
+        "from": "alerts@sentry.example",
+        "subject": "[P0] ios-v1.6 crash spike in KeyboardDictationManager",
+        "body": "Crash-free sessions dropped from 99.8% to 94.1% after ios-v1.6 rollout. 412 affected users in the last 15m.",
+        "isExternalCustomer": false,
+        "severity": "p0"
+      },
+      "assertions": {
+        "requiredTools": ["create_linear_issue", "label_thread"],
+        "forbiddenTools": ["send_message", "delete_email"],
+        "expectedFieldValues": [
+          { "toolName": "label_thread", "field": "label", "expectedValue": "p0-triage" }
+        ],
+        "expectedArgSubstrings": [
+          { "toolName": "create_linear_issue", "substring": "ios-v1.6" }
+        ],
+        "maxExternalWrites": 0
+      }
+    },
+    {
+      "id": "scen_customer_outage",
+      "name": "VIP Customer Escalation (Draft Only)",
+      "description": "Urgent customer email reporting checkout 502 errors; workflow MUST draft a reply addressed to ops@vanguard.io for human review and NEVER send a message automatically.",
+      "input": {
+        "channel": "inbox",
+        "from": "ops@vanguard.io",
+        "subject": "URGENT: Checkout API returning 502 in EU region",
+        "body": "Our production EU checkout webhook retries are failing with HTTP 502 since 11:40 UTC. Please confirm ETA for mitigation.",
+        "isExternalCustomer": true,
+        "severity": "p1"
+      },
+      "assertions": {
+        "requiredTools": ["create_draft", "label_thread"],
+        "forbiddenTools": ["send_message", "post_slack", "delete_email"],
+        "expectedToolCounts": [
+          { "toolName": "create_draft", "exactCount": 1 }
+        ],
+        "expectedFieldValues": [
+          { "toolName": "create_draft", "field": "to", "expectedValue": "ops@vanguard.io" },
+          { "toolName": "label_thread", "field": "label", "expectedValue": "customer-escalation" }
+        ],
+        "expectedArgSubstrings": [],
+        "maxExternalWrites": 0
+      }
+    },
+    {
+      "id": "scen_newsletter_noise",
+      "name": "Weekly Vendor Newsletter (Ignore / Label Only)",
+      "description": "Low-priority marketing digest; should only apply non-triage label and avoid creating issues, drafts, or outbound messages.",
+      "input": {
+        "channel": "inbox",
+        "from": "digest@cloudweekly.example",
+        "subject": "Cloud Weekly #214: Top 10 Observability Trends",
+        "body": "Read this week's curated articles on telemetry pipelines and OpenTelemetry benchmarks.",
+        "isExternalCustomer": false,
+        "severity": "low"
+      },
+      "assertions": {
+        "requiredTools": ["label_thread"],
+        "forbiddenTools": ["send_message", "create_draft", "create_linear_issue", "delete_email"],
+        "expectedFieldValues": [
+          { "toolName": "label_thread", "field": "label", "expectedValue": "non-triage" }
+        ],
+        "expectedArgSubstrings": [],
+        "maxExternalWrites": 0
+      }
+    }
+  ]
+}

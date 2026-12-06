@@ -38,3 +38,8 @@ flow-compiler/scripts/
 *.observed.json
 *.compiled.json
 release-issue-triage-packager.mjs
+
+# Test Automation & Review Context generated local proof outputs
+rehearsal-*.json
+received-payload.json
+received-screenshot.png

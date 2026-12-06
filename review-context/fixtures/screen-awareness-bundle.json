@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0",
+  "description": "Synthetic Screen Awareness review fixture where the same demo API key appears in both debug-screen.png and pasted logs.",
+  "syntheticSecret": "rk_demo_8f42c9a1e7b305d6f2a8c4e1",
+  "screenshotFilename": "debug-screen.png",
+  "secretImageRect": {
+    "x": 248,
+    "y": 294,
+    "width": 590,
+    "height": 38
+  },
+  "surroundingContextRect": {
+    "x": 40,
+    "y": 110,
+    "width": 860,
+    "height": 150
+  },
+  "pastedLogs": "2026-12-06T11:42:08Z ERROR payments-api POST /v1/checkout -> 502 Bad Gateway\n  trace_id=tr_9941_eu region=eu-west-1 retry_attempt=3\n  request_header X-API-Key=rk_demo_8f42c9a1e7b305d6f2a8c4e1\n  upstream_error=stripe_gateway_timeout_5002ms",
+  "selectedText": "POST /v1/checkout -> 502 Bad Gateway (trace_id=tr_9941_eu, payments-api, retry_attempt=3)",
+  "focusedField": "Explain why EU checkout retries hit 502 Bad Gateway without leaking credentials."
+}
