@@ -212,20 +212,15 @@ function renderReplayMarkdown(entry: ReplayHistoryEntry): string {
       ? `> **Succeeded** (Emitted Executable) · Measured latency: **${result.durationMs} ms** · Model calls: **${result.modelCalls}**`
       : `> **Failed at Step ${result.failedStepIndex} (\`${result.failedStepId}\` · \`${result.errorCode}\`)** · Wrote to disk: **${result.wroteToDisk ? "Yes" : "No (nothing written)"}** · Model calls: **${result.modelCalls}**`,
     "",
-    "### Step Execution Trace",
+    ...(result.ok
+      ? [`### ${result.matchedCount} of ${result.totalCount} issues matched`, result.renderedMarkdown ?? "", ""]
+      : ["### Why this run stopped", result.errorReason ?? "Review the failing step.", ""]),
+    "### Execution trace",
     ...result.steps.map((s) => {
       const icon = s.status === "passed" ? "PASS" : s.status === "failed" ? "FAIL" : "SKIP";
       return `- **[${icon}] Step ${s.index} (\`${s.id}\`)** (${s.durationMs} ms): ${s.detail}`;
     }),
   ];
-
-  if (result.errorReason) {
-    lines.push("", "### Failure Reason", "```text", result.errorReason, "```");
-  }
-
-  if (result.renderedMarkdown) {
-    lines.push("", "### Rendered Output Preview", "```markdown", result.renderedMarkdown, "```");
-  }
 
   return lines.join("\n");
 }
@@ -249,6 +244,7 @@ export default function OpenFlowCompilerCommand() {
     () => new Set<InputSlotKey>(["rawJsonInput", "filterValue", "reportTitle", "outputFilename"]),
   );
   const [compiled, setCompiled] = useState<CompileArtifactResult | null>(null);
+  const [selected, setSelected] = useState<string>();
   const [history, setHistory] = useState<ReplayHistoryEntry[]>([]);
   const [isBusy, setIsBusy] = useState<boolean>(false);
 
@@ -268,6 +264,8 @@ export default function OpenFlowCompilerCommand() {
       return next;
     });
     setCompiled(null);
+    setSelected(undefined);
+    setHistory([]);
   }
 
   async function ensureCompiled(): Promise<CompileArtifactResult> {
@@ -284,8 +282,8 @@ export default function OpenFlowCompilerCommand() {
       setCompiled(artifact);
       await showToast({
         style: Toast.Style.Success,
-        title: "Compiled executable Raycast Script Command",
-        message: artifact.scriptCommandPath,
+        title: "Script Command ready",
+        message: `${pipeline.steps.length} steps · ${artifact.flow.variableSlots.length} variable inputs · Run a sample to verify`,
       });
     } catch (err) {
       await showToast({
@@ -329,6 +327,7 @@ export default function OpenFlowCompilerCommand() {
         result,
       };
       setHistory((prev) => [entry, ...prev]);
+      setSelected(entry.id);
 
       if (result.ok) {
         await showToast({
@@ -373,6 +372,7 @@ export default function OpenFlowCompilerCommand() {
         result,
       };
       setHistory((prev) => [entry, ...prev]);
+      setSelected(entry.id);
 
       await showToast({
         style: result.ok ? Toast.Style.Success : Toast.Style.Failure,
@@ -405,6 +405,8 @@ export default function OpenFlowCompilerCommand() {
             <RecordLocalPipelineForm
               outputDir={outputDir}
               onRecorded={(p, lbl) => {
+                setSelected(undefined);
+                setHistory([]);
                 setBasePipeline(p);
                 setPipelineSourceLabel(lbl);
                 setCompiled(null);
@@ -419,6 +421,8 @@ export default function OpenFlowCompilerCommand() {
           target={
             <ImportRecordingForm
               onImported={(p, lbl) => {
+                setSelected(undefined);
+                setHistory([]);
                 setBasePipeline(p);
                 setPipelineSourceLabel(lbl);
                 setCompiled(null);
@@ -440,13 +444,15 @@ export default function OpenFlowCompilerCommand() {
   return (
     <List
       isLoading={isBusy}
+      selectedItemId={selected}
+      onSelectionChange={id => setSelected(id ?? undefined)}
       isShowingDetail
       navigationTitle={`Flow Compiler · ${pipelineSourceLabel} (${varyingKeys.size}/4 vary)`}
       searchBarPlaceholder="Record/import a pipeline, toggle varying inputs, compile, or run emitted script..."
     >
       <List.Section
-        title={`1. Choose Fixed vs. Varying Inputs (${pipelineSourceLabel})`}
-        subtitle="Press Enter to toggle · ⌘N record local pipeline · ⌘I import recording"
+        title="Command inputs"
+        subtitle="↵ change binding · ⌘B compile"
       >
         {pipeline.slots.map((slot) => (
           <List.Item
@@ -469,7 +475,11 @@ export default function OpenFlowCompilerCommand() {
             detail={
               <List.Item.Detail
                 markdown={[
-                  `## ${slot.label} (\`${slot.key}\`)`,
+                  "## " + pipeline.name,
+                  "",
+                  "Parse JSON → filter → format → save",
+                  "",
+                  "### " + slot.label,
                   "",
                   slot.description,
                   "",
@@ -539,14 +549,14 @@ export default function OpenFlowCompilerCommand() {
       </List.Section>
 
       <List.Section
-        title="2. Run Emitted Executable Script Command (0 Model Calls)"
-        subtitle="Runs the real generated .mjs subprocess directly"
+        title="Run the command"
+        subtitle="Local Node process · No model calls"
       >
         <List.Item
           key="replay-clipboard"
           icon={{ source: Icon.Clipboard, tintColor: Color.Blue }}
-          title="Run Emitted Script on System Clipboard (--clipboard)"
-          subtitle="Explicit clipboard handoff; errors cleanly if empty"
+          title="Run with clipboard"
+          subtitle="Reads the current clipboard on request"
           accessories={[{ tag: { value: "Emitted .mjs", color: Color.Green } }]}
           detail={
             <List.Item.Detail
@@ -627,12 +637,13 @@ export default function OpenFlowCompilerCommand() {
 
       {history.length > 0 && (
         <List.Section
-          title="3. Measured Emitted-Script Runs"
-          subtitle="Real subprocess timing, zero model calls, and explicit disk-write audit"
+          title="Recent results"
+          subtitle="Review the report and each step"
         >
           {history.map((entry) => (
             <List.Item
               key={entry.id}
+              id={entry.id}
               icon={
                 entry.result.ok
                   ? { source: Icon.CheckCircle, tintColor: Color.Green }

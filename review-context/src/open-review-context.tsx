@@ -12,6 +12,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { pathToFileURL } from "node:url";
 import { useMemo, useState } from "react";
 import {
   buildReviewedContextPayload,
@@ -40,118 +41,60 @@ interface Preferences {
 function describeScreenshotStatus(verdict: ReceiverAuditVerdict): string {
   switch (verdict.screenshotMaskStatus) {
     case "verified_masked":
-      return "✅ **Verified Masked** — 100% opaque mask verified over every selected secret bounding box";
+      return "Every pixel in the selected region is covered.";
     case "unchecked_image":
-      return "❌ **Unchecked Image** — Custom screenshots have no supported region selector in this prototype; drop the screenshot before sending to pass";
+      return "The custom image has no verified mask. Remove it and check again.";
     case "failed_masking":
-      return "❌ **Failed Masking** — Unmasked secret pixels remain in the received PNG";
+      return "The selected area still has visible pixels. Mask the key or remove the screenshot.";
     case "dropped":
-      return "✅ **Dropped** — 0 image bytes sent";
+      return "Screenshot excluded. The receiver got zero image bytes.";
   }
 }
 
-function formatToastForVerdict(verdict: ReceiverAuditVerdict): {
-  style: Toast.Style;
-  title: string;
-  message: string;
-} {
-  if (verdict.allChecksPassed) {
-    if (verdict.screenshotMaskStatus === "verified_masked") {
-      return {
-        style: Toast.Style.Success,
-        title: "Verification passed: 0 known secrets in text & masked PNG",
-        message: verdict.evidenceDir ?? verdict.endpointUrl,
-      };
-    }
-    return {
-      style: Toast.Style.Success,
-      title: "Verification passed: 0 known secret occurrences in received text",
-      message: `Screenshot dropped (0 image bytes) · ${verdict.evidenceDir ?? verdict.endpointUrl}`,
-    };
-  }
-
-  if (verdict.screenshotMaskStatus === "unchecked_image") {
-    return {
-      style: Toast.Style.Failure,
-      title: "Verification failed: custom screenshot is unchecked",
-      message: "Drop the screenshot before sending (0 known secret occurrences in received text).",
-    };
-  }
-
-  if (verdict.screenshotMaskStatus === "failed_masking") {
-    return {
-      style: Toast.Style.Failure,
-      title: "Verification failed: screenshot secret region unmasked",
-      message: verdict.failureReasons[0] ?? "Redact or drop the screenshot before sending.",
-    };
-  }
-
+function formatToastForVerdict(verdict: ReceiverAuditVerdict) {
   return {
-    style: Toast.Style.Failure,
-    title: `Verification failed: ${verdict.secretOccurrencesInRawBody} known secret occurrence(s) in received text`,
-    message: verdict.failureReasons[0] ?? verdict.endpointUrl,
+    style: verdict.allChecksPassed ? Toast.Style.Success : Toast.Style.Failure,
+    title: verdict.allChecksPassed ? "Local check passed" : "Check the attached sources",
+    message: verdict.failureReasons[0] ?? describeScreenshotStatus(verdict),
   };
 }
 
 function ReceiverProofDetail({ verdict }: { verdict: ReceiverAuditVerdict }) {
-  const heading = verdict.allChecksPassed
-    ? verdict.screenshotMaskStatus === "dropped"
-      ? "# ✅ Verification Passed (Text Only — Screenshot Dropped)"
-      : "# ✅ Independent Local Receiver Verification Passed"
-    : verdict.screenshotMaskStatus === "unchecked_image"
-      ? "# ❌ Verification Failed — Custom Screenshot Unchecked"
-      : "# ❌ Verification Failed — Unredacted Secret Detected";
-
+  const count = verdict.secretOccurrencesInRawBody;
   const md = [
-    heading,
-    "",
-    verdict.failureReasons.length > 0
-      ? [
-          "## Why This Run Failed",
-          ...verdict.failureReasons.map((reason) => `- ${reason}`),
-          "",
-        ].join("\n")
+    verdict.allChecksPassed ? "# Local check passed" : "# Local check failed",
+    count === 0
+      ? "No known keys found in the received text."
+      : `**${count} known key ${count === 1 ? "match" : "matches"}** in the received text.`,
+    describeScreenshotStatus(verdict),
+    ...verdict.failureReasons,
+    verdict.savedScreenshotPath && verdict.screenshotMaskStatus === "verified_masked"
+      ? `![Received screenshot](${pathToFileURL(verdict.savedScreenshotPath).href})`
       : "",
-    `- **Run ID**: \`${verdict.runId}\``,
-    `- **Loopback Endpoint**: \`${verdict.endpointUrl}\` (HTTP \`${verdict.httpStatus}\`)`,
-    `- **Raw Payload Received**: \`${verdict.rawBodyBytes.toLocaleString()} bytes\``,
-    `- **Text Check**: **\`${verdict.secretOccurrencesInRawBody}\` known secret occurrence(s) in received text**`,
-    `- **Screenshot Received**: ${
-      verdict.screenshotIncluded
-        ? `Yes (\`${verdict.screenshotBytesReceived.toLocaleString()} bytes\`, SHA-256 \`${verdict.screenshotSha256?.slice(0, 12)}...\`)`
-        : "**Dropped (0 image bytes received)**"
-    }`,
-    `- **Image Mask Status**: ${describeScreenshotStatus(verdict)}`,
-    verdict.screenshotIncluded && verdict.screenshotContextPixelsIntact !== null
-      ? `- **Surrounding Debug Context Pixels**: ${
-          verdict.screenshotContextPixelsIntact
-            ? "✅ Verified pixel-identical to original"
-            : "❌ Modified"
-        }`
+    verdict.screenshotContextPixelsIntact == null
+      ? ""
+      : verdict.screenshotContextPixelsIntact
+        ? "The error, service and trace ID pixels match the original."
+        : "The surrounding error details changed.",
+    verdict.requiredContextFound.length ? "## Debugging details" : "",
+    ...verdict.requiredContextFound.map(
+      (c) => `- ${c.present ? "Kept" : "Missing"}　\`${c.substring}\``,
+    ),
+    "## Delivery receipt",
+    `Local receiver · HTTP ${verdict.httpStatus} · ${verdict.rawBodyBytes.toLocaleString()} bytes`,
+    `\`${verdict.endpointUrl}\``,
+    `Run　\`${verdict.runId}\``,
+    verdict.screenshotIncluded
+      ? `PNG　${verdict.screenshotBytesReceived.toLocaleString()} bytes · SHA-256 \`${verdict.screenshotSha256?.slice(0, 12)}…\``
       : "",
-    "",
-    verdict.requiredContextFound.length > 0
-      ? [
-          "## Surrounding Debugging Context Check",
-          ...verdict.requiredContextFound.map(
-            (c) => `- ${c.present ? "✅" : "❌"} \`${c.substring}\``,
-          ),
-          "",
-        ].join("\n")
-      : "",
-    "## Per-Run Evidence Directory",
-    verdict.evidenceDir ? `- **Run Folder**: \`${verdict.evidenceDir}\`` : "",
-    verdict.savedPayloadPath ? `- **Received Payload JSON**: \`${verdict.savedPayloadPath}\`` : "",
-    verdict.savedScreenshotPath
-      ? `- **Received Screenshot PNG**: \`${verdict.savedScreenshotPath}\``
-      : "- **Received Screenshot PNG**: _None (no screenshot was sent in this run)_",
+    verdict.evidenceDir ? `Saved locally in \`${verdict.evidenceDir}\`` : "",
   ]
     .filter(Boolean)
-    .join("\n");
+    .join("\n\n");
 
   return (
     <Detail
-      navigationTitle={`Receiver Proof — ${verdict.runId}`}
+      navigationTitle="Receiver proof"
       markdown={md}
       actions={
         <ActionPanel>
@@ -215,7 +158,10 @@ function LoadExplicitContextForm(props: {
       navigationTitle="Load Explicit Screenshot & Text"
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Load Into Context Reviewer" onSubmit={() => void handleSubmit()} />
+          <Action.SubmitForm
+            title="Load Into Context Reviewer"
+            onSubmit={() => void handleSubmit()}
+          />
         </ActionPanel>
       }
     >
@@ -281,20 +227,19 @@ export default function OpenReviewContextCommand() {
     [sources],
   );
 
-  const unredactedSecretsCount = useMemo(() => {
+  const attachedTargets = useMemo(() => {
     const includedIds = new Set(sources.filter((s) => s.included).map((s) => s.id));
     return redactions.filter((r) => {
-      if (r.enabled) return false;
       const inIncludedText = r.foundInTextSourceIds.some((id) => includedIds.has(id));
       const inIncludedImage = includedIds.has("src_screenshot") && r.imageRegions.length > 0;
       return inIncludedText || inIncludedImage;
-    }).length;
+    });
   }, [sources, redactions]);
+  const unredactedSecretsCount = attachedTargets.filter((r) => !r.enabled).length;
+  const canVerify = previewPayload.includedSourceIds.length > 0;
 
   function toggleSourceIncluded(sourceId: string) {
-    setSources((prev) =>
-      prev.map((s) => (s.id === sourceId ? { ...s, included: !s.included } : s)),
-    );
+    setSources((prev) => prev.map((s) => (s.id === sourceId ? { ...s, included: !s.included } : s)));
   }
 
   function toggleRedaction(redactionId: string) {
@@ -359,6 +304,7 @@ export default function OpenReviewContextCommand() {
   }
 
   async function handleSendToLocalReceiver() {
+    if (isSending || !canVerify) return;
     setIsSending(true);
     try {
       const outputDir = prefs.outputDirectory?.trim() || getDefaultReceiverOutputDir();
@@ -404,12 +350,14 @@ export default function OpenReviewContextCommand() {
           {primary && (
             <Action title={primary.title} icon={primary.icon} onAction={primary.onAction} />
           )}
-          <Action
-            title="Send Reviewed Payload to Local Receiver"
-            icon={Icon.ArrowRightCircle}
-            shortcut={{ modifiers: ["cmd"], key: "return" }}
-            onAction={() => void handleSendToLocalReceiver()}
-          />
+          {canVerify && (
+            <Action
+              title="Send Reviewed Payload to Local Receiver"
+              icon={Icon.ArrowRightCircle}
+              shortcut={{ modifiers: ["cmd"], key: "return" }}
+              onAction={() => void handleSendToLocalReceiver()}
+            />
+          )}
           <Action
             title="Redact Detected Secret Across Text & Image"
             icon={Icon.Shield}
@@ -466,23 +414,30 @@ export default function OpenReviewContextCommand() {
     <List
       isLoading={isSending}
       isShowingDetail
-      navigationTitle="Screen Awareness — Review Context Before Sending"
-      searchBarPlaceholder="Toggle sources, redact secrets across text + image, or press ⌘↵ to send locally..."
+      navigationTitle="Review context"
+      searchBarPlaceholder="Search attachments · ⌘R redact · ⌘↵ check locally"
     >
       <List.Section
-        title="Detected Secrets — Redact Once Across Text & Image"
+        title="Sensitive values"
         subtitle={
           hasUncheckedCustomScreenshot
-            ? "Custom screenshot unchecked — drop image to pass verification"
-            : unredactedSecretsCount === 0
-              ? "Ready to send · 0 unredacted secrets in included sources"
-              : `${unredactedSecretsCount} unredacted secret(s) active`
+            ? "Remove the unchecked screenshot"
+            : !canVerify
+              ? "Select at least one source"
+              : unredactedSecretsCount === 0
+                ? "Ready to check locally"
+                : `${unredactedSecretsCount} exposed`
         }
       >
         {redactions.map((target) => {
+          const attached = attachedTargets.includes(target);
+          const included = new Set(previewPayload.includedSourceIds);
+          const log = previewPayload.textSources.find((item) =>
+            target.foundInTextSourceIds.includes(item.id),
+          );
           const scopeLabel = [
-            target.foundInTextSourceIds.length > 0 ? "Text" : "",
-            target.imageRegions.length > 0 ? "Screenshot" : "",
+            target.foundInTextSourceIds.some((id) => included.has(id)) ? "Text" : "",
+            target.imageRegions.length > 0 && previewPayload.screenshot ? "Image" : "",
           ]
             .filter(Boolean)
             .join(" + ");
@@ -492,49 +447,66 @@ export default function OpenReviewContextCommand() {
               key={target.id}
               id={target.id}
               icon={
-                target.enabled
-                  ? { source: Icon.CheckCircle, tintColor: Color.Green }
-                  : { source: Icon.ExclamationMark, tintColor: Color.Red }
+                !attached
+                  ? { source: Icon.EyeDisabled, tintColor: Color.SecondaryText }
+                  : target.enabled
+                    ? { source: Icon.CheckCircle, tintColor: Color.Green }
+                    : { source: Icon.ExclamationMark, tintColor: Color.Red }
               }
               title={target.label}
-              subtitle={target.enabled ? target.replacement : `${target.value.slice(0, 12)}...`}
+              subtitle={scopeLabel}
               accessories={[
                 {
                   tag: {
-                    value: target.enabled ? `Redacted (${scopeLabel})` : `Exposed (${scopeLabel})`,
-                    color: target.enabled ? Color.Green : Color.Red,
+                    value: !attached ? "Excluded" : target.enabled ? "Redacted" : "Exposed",
+                    color: !attached ? Color.SecondaryText : target.enabled ? Color.Green : Color.Red,
                   },
                 },
               ]}
               detail={
                 <List.Item.Detail
                   markdown={[
-                    `### ${target.label}`,
-                    "",
-                    target.enabled
-                      ? target.imageRegions.length > 0
-                        ? `✅ **Redacted once across ${scopeLabel}.** Replaced with \`${target.replacement}\` in included text and masked with an opaque \`#151515\` / \`#FF6363\` rectangle in \`debug-screen.png\`.`
-                        : `✅ **Redacted in text only (\`${target.replacement}\`).**${
-                            hasUncheckedCustomScreenshot
-                              ? "\n\n⚠️ **Custom screenshot is still attached and unchecked.** This prototype cannot mark regions on custom images—drop the screenshot before sending for verification to pass."
-                              : ""
-                          }`
-                      : `⚠️ **Currently exposed in ${scopeLabel}.** Press **Enter** or **\`⌘R\`** to redact before sending.`,
-                    "",
-                    "#### Verification Proof",
-                    "Press **`⌘↵`** to send the built payload to an independent loopback (`127.0.0.1`) local receiver. Each run writes its own evidence folder.",
-                  ].join("\n")}
+                    !attached
+                      ? "## Source excluded"
+                      : target.enabled
+                        ? "## Redaction applied"
+                        : "## Review this value",
+                    !attached
+                      ? "This value appears only in excluded sources."
+                      : target.enabled
+                        ? "Press **⌘↵** to verify the received bytes locally."
+                        : "Press **Enter** to redact the value in every included source with a known match.",
+                    hasUncheckedCustomScreenshot
+                      ? "**Custom image unchecked.** Remove it before verifying."
+                      : "",
+                    isFixtureMode && log ? "### Request header" : "",
+                    isFixtureMode && log
+                      ? "\`\`\`\n" +
+                        log.content
+                          .split("\n")
+                          .find((line) => line.includes("X-API-Key"))
+                          ?.trim() +
+                        "\n\`\`\`"
+                      : "",
+                    isFixtureMode && previewPayload.screenshot
+                      ? `![Synthetic terminal](data:image/png;base64,${previewPayload.screenshot.base64Png})`
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join("\n\n")}
                   metadata={
                     <List.Item.Detail.Metadata>
-                      <List.Item.Detail.Metadata.Label title="Scope" text={scopeLabel || "Custom"} />
+                      <List.Item.Detail.Metadata.Label title="Included" text={scopeLabel || "None"} />
                       <List.Item.Detail.Metadata.Label
-                        title="Text Sources Matched"
-                        text={String(target.foundInTextSourceIds.length)}
+                        title="Matching text sources"
+                        text={String(
+                          target.foundInTextSourceIds.filter((id) => included.has(id)).length,
+                        )}
                       />
                       <List.Item.Detail.Metadata.Label
-                        title="Image Bounding Boxes"
+                        title="Known image regions"
                         text={
-                          target.imageRegions.length > 0
+                          previewPayload.screenshot && target.imageRegions.length > 0
                             ? String(target.imageRegions.length)
                             : hasUncheckedCustomScreenshot
                               ? "0 (Custom image unchecked)"
@@ -543,8 +515,10 @@ export default function OpenReviewContextCommand() {
                       />
                       <List.Item.Detail.Metadata.TagList title="Status">
                         <List.Item.Detail.Metadata.TagList.Item
-                          text={target.enabled ? "Redacted" : "Unredacted"}
-                          color={target.enabled ? Color.Green : Color.Red}
+                          text={!attached ? "Excluded" : target.enabled ? "Redacted" : "Exposed"}
+                          color={
+                            !attached ? Color.SecondaryText : target.enabled ? Color.Green : Color.Red
+                          }
                         />
                       </List.Item.Detail.Metadata.TagList>
                     </List.Item.Detail.Metadata>
@@ -564,8 +538,8 @@ export default function OpenReviewContextCommand() {
       </List.Section>
 
       <List.Section
-        title="Screen Awareness Attachment Sources"
-        subtitle={`${previewPayload.includedSourceIds.length} included · ${previewPayload.droppedSourceIds.length} dropped · Press Enter to toggle`}
+        title="Attachments"
+        subtitle={`${previewPayload.includedSourceIds.length} included · ${previewPayload.droppedSourceIds.length} dropped`}
       >
         {sources.map((src) => {
           const builtText = previewPayload.textSources.find((t) => t.id === src.id);
@@ -578,13 +552,15 @@ export default function OpenReviewContextCommand() {
                   `### ${src.title}`,
                   "",
                   src.description,
+                  isFixtureMode && previewPayload.screenshot
+                    ? `![Synthetic terminal](data:image/png;base64,${previewPayload.screenshot.base64Png})`
+                    : "",
                   "",
                   !src.included
                     ? "> **Dropped:** 0 image bytes will be sent to the receiver."
                     : isUncheckedCustom
                       ? "> ⚠️ **Unchecked Custom Screenshot:** This prototype has no region selector for custom images. Leaving it attached will **fail** receiver verification (`unchecked_image`). Press **Enter** to drop it."
-                      : previewPayload.screenshot &&
-                          previewPayload.screenshot.maskedRegionsCount > 0
+                      : previewPayload.screenshot && previewPayload.screenshot.maskedRegionsCount > 0
                         ? `> **Included & Masked:** \`${previewPayload.screenshot.maskedRegionsCount}\` secret region(s) overwritten with opaque mask pixels; surrounding debugging text pixels remain intact.`
                         : "> **Included (Unmasked):** Press `⌘R` to mask the API key inside the screenshot before sending, or press `Enter` to drop the screenshot entirely.",
                 ].join("\n")
@@ -596,16 +572,26 @@ export default function OpenReviewContextCommand() {
                     : "_Dropped — excluded from outgoing payload._",
                 ].join("\n");
 
+          const exposed = redactions.some(
+            (target) =>
+              !target.enabled &&
+              (target.foundInTextSourceIds.includes(src.id) ||
+                (src.kind === "screenshot" && target.imageRegions.length)),
+          );
           const tagValue = !src.included
             ? "Dropped"
             : isUncheckedCustom
-              ? "Unchecked (Drop to Pass)"
-              : "Included";
+              ? "Unchecked"
+              : exposed
+                ? "Exposed"
+                : "Included";
           const tagColor = !src.included
             ? Color.SecondaryText
-            : isUncheckedCustom
-              ? Color.Orange
-              : Color.Green;
+            : exposed
+              ? Color.Red
+              : isUncheckedCustom
+                ? Color.Orange
+                : Color.Green;
 
           return (
             <List.Item
@@ -614,8 +600,8 @@ export default function OpenReviewContextCommand() {
               icon={
                 !src.included
                   ? { source: Icon.Circle, tintColor: Color.SecondaryText }
-                  : isUncheckedCustom
-                    ? { source: Icon.ExclamationMark, tintColor: Color.Orange }
+                  : isUncheckedCustom || exposed
+                    ? { source: Icon.ExclamationMark, tintColor: tagColor }
                     : { source: Icon.CheckCircle, tintColor: Color.Green }
               }
               title={src.title}

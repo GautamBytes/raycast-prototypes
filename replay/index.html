@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Raycast · Five extension prototypes</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong
+          ><svg
+            width="25"
+            height="25"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            fill="none"
+            stroke="#ff655f"
+            stroke-width="3.6"
+          >
+            <path d="M2 13 13 2M5 19 19 5M11 22 22 11" /></svg
+          >Raycast <span>/ Extension lab</span></strong
+        ><span class="local">Local browser walkthrough</span>
+      </header>
+      <nav aria-label="Five extensions"></nav>
+      <section>
+        <div class="intro">
+          <div>
+            <small id="phase"></small>
+            <h1></h1>
+            <p id="summary"></p>
+          </div>
+          <button id="run"></button>
+        </div>
+        <div id="metrics"></div>
+        <div class="split">
+          <div id="list"></div>
+          <article aria-live="polite"></article>
+        </div>
+        <footer>
+          <span>Sample data only</span>
+          <div>
+            <kbd>1–5</kbd> Switch　 <kbd>↑</kbd> <kbd>↓</kbd> Inspect　 <kbd>↵</kbd> Run　
+            <kbd>Esc</kbd> Reset
+          </div>
+        </footer>
+      </section>
+      <p id="error" role="alert"></p>
+    </main>
+  </body>
+</html>

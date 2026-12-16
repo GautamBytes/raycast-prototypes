@@ -546,9 +546,13 @@ export function LiveViewRenderer({
   const viewActions = spec.actions.filter(
     (a) => a.type !== "inspect_raw" && a.type !== "copy_raw",
   );
+  const statusFilter = spec.viewKind === "log_triage" && spec.filters.some((option) => option.id === "status:5xx");
+  const visibleLabel = `${visibleItems.length} of ${spec.items.length} incidents`;
   const navTitle = spec.selectable
     ? `${spec.title} · ${selectedIds.size} selected`
-    : spec.title;
+    : statusFilter
+      ? `${activeFilter === "status:5xx" ? "HTTP 5xx" : "Triage"} · ${visibleLabel}`
+      : spec.title;
 
   return (
     <List
@@ -799,6 +803,12 @@ export function LiveViewRenderer({
                             ),
                           )}
                           <List.Item.Detail.Metadata.Separator />
+                          {statusFilter && (
+                            <List.Item.Detail.Metadata.Label
+                              title="CSV preview"
+                              text={visibleLabel}
+                            />
+                          )}
                           <List.Item.Detail.Metadata.Label title="Planner" text={plannerLabel} />
                           {plannerNote && (
                             <List.Item.Detail.Metadata.Label title="Planner Note" text={plannerNote} />
@@ -833,12 +843,20 @@ export function LiveViewRenderer({
                               onAction={() => void runCopyAction(action, item)}
                             />
                           ))}
+                        {statusFilter && (
+                          <Action
+                            title={activeFilter === "status:5xx" ? "Show All Statuses" : "Show Only HTTP 5xx"}
+                            icon={Icon.Filter}
+                            shortcut={{ modifiers: ["ctrl", "shift"], key: "f" }}
+                            onAction={() => setActiveFilter(activeFilter === "status:5xx" ? "all" : "status:5xx")}
+                          />
+                        )}
                         {viewActions.map((action) => {
                           if (action.type === "export_csv" || action.type === "export_json") {
                             return (
                               <Action
                                 key={action.id}
-                                title={action.title}
+                                title={statusFilter && action.type === "export_csv" ? `Export ${visibleItems.length} Visible Incidents to CSV` : action.title}
                                 icon={Icon.Download}
                                 shortcut={
                                   action.type === "export_csv"

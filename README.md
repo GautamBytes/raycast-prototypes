@@ -1,5 +1,7 @@
 # raycast-prototypes
 
+[Watch the 2:49 demo](https://drive.google.com/file/d/1LXLNGnCxYT21uZcX7kkgZExsGSPU2v1N/view)
+
 Five small Raycast extensions I built to explore practical AI workflows on macOS. Everything runs locally using the public `@raycast/api`, synthetic fixtures, and no paid plans or remote API keys.
 
 ## The five extensions
@@ -42,3 +44,15 @@ npm run build -- --output ./dist
 Current baseline on Node `22.23.4`: 45 tests passing across all five projects (`live-views` 15, `scoped-flight-recorder` 12, `flow-compiler` 5, `review-context` 6, `test-automation` 7), 5 clean `tsc --noEmit` runs, and 5 clean `ray build` outputs.
 
 See each extension's README for the shortest macOS demo steps.
+
+## Interactive browser walkthrough
+
+After installing the dependencies in all five folders, run the following from the repository root.
+
+```sh
+scoped-flight-recorder/node_modules/.bin/tsx replay/server.ts
+```
+
+Open [the walkthrough](http://127.0.0.1:4567/). Use 1–5 to select a sample, Enter to run, the arrow keys to inspect rows and Escape to reset.
+
+The browser UI is a separate presentation of the extension logic. Each action runs a fixed fixture in a new temporary directory. The server binds to loopback and removes that directory after returning the results. The context example verifies a known synthetic screenshot region and text locally. It does not perform general OCR. The automation runner intercepts proposed actions. No personal clipboard, live account or Raycast installation is required for the walkthrough.

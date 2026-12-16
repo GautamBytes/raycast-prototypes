@@ -288,15 +288,19 @@ export default function OpenTestAutomationCommand() {
     );
   }
 
+  const blockedTools = report?.results.flatMap((scenario) =>
+    scenario.actionTrace.filter((step) => step.policyVerdict !== "allowed_in_dry_run")
+      .map((step) => `**${scenario.scenarioName}** · blocked \`${step.toolName}\``),
+  );
   return (
     <List
       isLoading={isLoading}
       isShowingDetail
-      navigationTitle="Manage Automations — Test Automation"
-      searchBarPlaceholder="Inspect automation config, scenario traces, or failing checks..."
+      navigationTitle="Test Automation · Release triage"
+      searchBarPlaceholder="Find an inbox scenario or inspect its checks…"
     >
       <List.Section
-        title="Automation Under Test (Action beside Run Automation Now)"
+        title="Dry run"
         subtitle={
           report
             ? `${report.passedCount}/${report.totalCount} passed · ${report.externalWritesExecuted} external writes`
@@ -311,7 +315,7 @@ export default function OpenTestAutomationCommand() {
               : { source: Icon.ExclamationMark, tintColor: Color.Red }
           }
           title={activeConfig.name}
-          subtitle={activeConfig.versionLabel}
+          subtitle={activeConfig.versionLabel.split(" ")[0]}
           accessories={[
             {
               tag: {
@@ -320,14 +324,19 @@ export default function OpenTestAutomationCommand() {
                     ? `${report.passedCount}/${report.totalCount} Passed`
                     : `${report.failedCount} Regression`
                   : "Running",
-                color: report?.allPassed ? Color.Green : Color.Red,
+                color: !report ? Color.SecondaryText : report.allPassed ? Color.Green : Color.Red,
               },
             },
           ]}
           detail={
             <List.Item.Detail
               markdown={[
-                `### ${activeConfig.name}`,
+                `### ${report?.allPassed ? "All scenarios passed" : report ? "Review before enabling" : "Running checks…"}`,
+                ...(blockedTools ?? []),
+                "",
+                report ? `**${report.externalWritesAttempted}** attempted · **${report.externalWritesExecuted}** external writes executed` : "",
+                "",
+                `**${activeConfig.name}** · ${activeConfig.versionLabel}`,
                 "",
                 `**Prompt:**`,
                 `> ${activeConfig.prompt}`,
@@ -384,10 +393,10 @@ export default function OpenTestAutomationCommand() {
                   </List.Item.Detail.Metadata.TagList>
                   <List.Item.Detail.Metadata.Separator />
                   <List.Item.Detail.Metadata.Label
-                    title="External Writes Attempted"
+                    title="External write attempts"
                     text={String(report?.externalWritesAttempted ?? 0)}
                   />
-                  <List.Item.Detail.Metadata.TagList title="External Writes Executed">
+                  <List.Item.Detail.Metadata.TagList title="Executed">
                     <List.Item.Detail.Metadata.TagList.Item
                       text={`${report?.externalWritesExecuted ?? 0} (Verified Zero)`}
                       color={Color.Green}
@@ -403,10 +412,10 @@ export default function OpenTestAutomationCommand() {
 
       {report && (
         <List.Section
-          title="Saved Inbox Scenarios"
-          subtitle={`${report.totalCount} scenarios · Dry-run gateway intercepted all side effects`}
+          title="Inbox scenarios"
+          subtitle="All actions intercepted"
         >
-          {report.results.map((res) => (
+          {[...report.results].sort((a,b) => Number(a.passed)-Number(b.passed)).map((res) => (
             <List.Item
               key={res.scenarioId}
               id={res.scenarioId}
@@ -415,8 +424,8 @@ export default function OpenTestAutomationCommand() {
                   ? { source: Icon.CheckCircle, tintColor: Color.Green }
                   : { source: Icon.XMarkCircle, tintColor: Color.Red }
               }
-              title={res.scenarioName}
-              subtitle={`${res.actionTrace.length} tool call(s)`}
+              title={res.scenarioName.split(" (")[0]}
+              subtitle={res.actionTrace.find((step) => step.policyVerdict !== "allowed_in_dry_run")?.toolName ?? res.actionTrace[0]?.toolName}
               accessories={[
                 {
                   tag: {
@@ -436,7 +445,7 @@ export default function OpenTestAutomationCommand() {
                         text={res.passed ? "Passed" : "Failed"}
                       />
                       <List.Item.Detail.Metadata.Label
-                        title="External Writes Executed"
+                        title="Executed"
                         text={`${res.externalWritesExecuted} (attempted ${res.externalWritesAttempted})`}
                       />
                       <List.Item.Detail.Metadata.Label

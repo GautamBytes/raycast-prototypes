@@ -57,29 +57,42 @@ function statusDisplay(status: TransactionStatus): { label: string; color: Color
   }
 }
 
+function outcome(tx: TransactionRecord): string {
+  const kept = tx.files.filter(file => file.revertState === "conflict_preserved").length;
+  const restored = tx.files.filter(file => ["reverted", "recovered_reverted"].includes(file.revertState)).length;
+  if (kept || restored) return `${restored} restored · ${kept} preserved`;
+  return `${tx.files.length} tracked file${tx.files.length === 1 ? "" : "s"}`;
+}
+
 function renderTransactionMarkdown(tx: TransactionRecord): string {
   const parts: string[] = [
     `## ${tx.summary}`,
     "",
-    tx.note ? `> ${tx.note}\n` : "",
+    `> **${outcome(tx)}** · ${statusDisplay(tx.status).label}`,
+    tx.note ?? "",
     "### Tracked File Diffs",
   ];
 
-  for (const f of tx.files) {
-    parts.push(
-      `#### \`${f.relativePath}\` · ${f.operation} · \`${f.revertState}\``,
-      "```diff",
-      f.diff,
-      "```",
-    );
+  const files = [...tx.files].sort((a, b) =>
+    Number(b.revertState === "conflict_preserved") - Number(a.revertState === "conflict_preserved"),
+  );
+  for (const f of files) {
     if (f.conflictDetail && f.conflictDiff) {
       parts.push(
-        `**Manual Edit Preserved (Conflict):** ${f.conflictDetail}`,
+        `### Preserved · \`${f.relativePath}\``,
+        "A later edit changed this file. Undo left it untouched.",
         "```diff",
         f.conflictDiff,
         "```",
       );
     }
+    parts.push(
+      `#### \`${f.relativePath}\` · ${f.operation} · ${f.revertState.replaceAll("_", " ")}`,
+      "```diff",
+      f.diff,
+      "```",
+    );
+    if (f.conflictDetail && !f.conflictDiff) parts.push(f.conflictDetail);
   }
 
   parts.push(
@@ -164,7 +177,7 @@ export default function OpenFlightRecorderCommand() {
       if (report.status === "partially_reverted") {
         await showToast({
           style: Toast.Style.Failure,
-          title: "Partially reverted",
+          title: "Partial undo · later edits protected",
           message: `Reverted ${report.revertedFiles.length} file(s); preserved manual edits in ${report.preservedConflictFiles.map((c) => c.relativePath).join(", ")}`,
         });
       } else if (report.status === "conflict_blocked") {
@@ -219,8 +232,9 @@ export default function OpenFlightRecorderCommand() {
 
   async function runIsolatedDemoAction(label: string, fn: () => Promise<string | void>) {
     try {
-      setTargetMode("isolated_demo_sandbox");
       const detail = await fn();
+      setTargetMode("isolated_demo_sandbox");
+      setFilter("all");
       await showToast({
         style: Toast.Style.Success,
         title: label,
@@ -349,8 +363,8 @@ export default function OpenFlightRecorderCommand() {
       {filtered.length === 0 ? (
         <List.EmptyView
           icon={Icon.Clock}
-          title="No Tracked MCP Edits Yet"
-          description={`Target: ${activeRoot}. Configured projects are never auto-seeded or reset. Press ⌘R to refresh, or run the bundled in-process demo in its own isolated scratch directory.`}
+          title={filter === "all" ? "No tracked edits yet" : "No turns match this filter"}
+          description="Press ⌘⇧A to edit three demo files in a separate sandbox, or ⌘R to reload the journal."
           actions={
             <ActionPanel>
               {renderWorkspaceSwitchSection()}
@@ -365,7 +379,7 @@ export default function OpenFlightRecorderCommand() {
               ? "Isolated Demo Scratch Transactions (In-Process MCP Handler)"
               : "Configured Project MCP Transactions"
           }
-          subtitle="Tracked MCP edits only · Manual edits are always preserved (no Force Revert)"
+          subtitle="⌘Z undo · ⌘⇧M simulate a manual edit"
         >
           {filtered.map((tx) => {
             const st = statusDisplay(tx.status);
@@ -381,7 +395,7 @@ export default function OpenFlightRecorderCommand() {
                 key={tx.id}
                 icon={{ source: st.icon, tintColor: st.color }}
                 title={tx.summary}
-                subtitle={`${tx.agentName} · ${tx.files.length} file(s)`}
+                subtitle={outcome(tx)}
                 keywords={[tx.id, tx.agentName, tx.status, ...tx.files.map((f) => f.relativePath)]}
                 accessories={[{ tag: { value: st.label, color: st.color } }]}
                 detail={
